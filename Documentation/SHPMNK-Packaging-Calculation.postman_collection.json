@@ -1,0 +1,179 @@
+{
+  "info": {
+    "_postman_id": "5e6f505f-d4b2-4304-92a7-fa076391f137",
+    "name": "SHPMNK Packaging Calculation API",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Collection for testing packaging box calculation endpoint."
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "Packaging Calculation",
+      "item": [
+        {
+          "name": "Calculate Best Box (OK)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"products\": [\n    { \"width\": 100, \"height\": 50, \"length\": 50, \"weight\": 200 },\n    { \"width\": 80, \"height\": 60, \"length\": 40, \"weight\": 150 }\n  ]\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/packaging/calculate",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "packaging",
+                "calculate"
+              ]
+            },
+            "description": "Expect HTTP 200 and status \"ok\" or \"no_single_box_found\"."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "const json = pm.response.json();",
+                  "",
+                  "pm.test(\"Response has expected status\", function () {",
+                  "  pm.expect([\"ok\", \"no_single_box_found\"]).to.include(json.status);",
+                  "});",
+                  "",
+                  "pm.test(\"Response contains cacheHit flag\", function () {",
+                  "  pm.expect(json).to.have.property(\"cacheHit\");",
+                  "  pm.expect(typeof json.cacheHit).to.eql(\"boolean\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Calculate Best Box (No Fit Expected)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"products\": [\n    { \"width\": 2000, \"height\": 2000, \"length\": 2000, \"weight\": 50000 }\n  ]\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/packaging/calculate",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "packaging",
+                "calculate"
+              ]
+            },
+            "description": "Expect HTTP 200 and status \"no_single_box_found\" for oversized product."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "const json = pm.response.json();",
+                  "",
+                  "pm.test(\"No-fit status returned\", function () {",
+                  "  pm.expect(json.status).to.eql(\"no_single_box_found\");",
+                  "});",
+                  "",
+                  "pm.test(\"Box is null\", function () {",
+                  "  pm.expect(json.box).to.eql(null);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Calculate Best Box (Validation Error)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"products\": []\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/packaging/calculate",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "packaging",
+                "calculate"
+              ]
+            },
+            "description": "Expect HTTP 400 when products list is empty."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 400\", function () {",
+                  "  pm.response.to.have.status(400);",
+                  "});",
+                  "",
+                  "const json = pm.response.json();",
+                  "",
+                  "pm.test(\"Error payload is present\", function () {",
+                  "  pm.expect(json.status).to.eql(\"error\");",
+                  "  pm.expect(json.error).to.be.a(\"string\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": []
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,24 @@
+<?xml version="1.0"?>
+<ruleset name="SHPMNK Coding Standard">
+    <description>PSR-12 + Slevomat coding standard for SHPMNK Symfony API project.</description>
+
+    <file>src</file>
+    <file>tests</file>
+
+    <!-- Base standard -->
+    <rule ref="PSR12">
+        <!-- Use Slevomat's DeclareStrictTypes rule instead of PSR-12's spacing -->
+        <exclude name="PSR12.Files.DeclareStatement"/>
+    </rule>
+
+    <!-- Slevomat Coding Standard -->
+    <rule ref="SlevomatCodingStandard.Namespaces.FullyQualifiedGlobalFunctions"/>
+    <rule ref="SlevomatCodingStandard.Namespaces.FullyQualifiedGlobalConstants"/>
+    <rule ref="SlevomatCodingStandard.TypeHints.DeclareStrictTypes"/>
+    <rule ref="SlevomatCodingStandard.TypeHints.ParameterTypeHint"/>
+    <rule ref="SlevomatCodingStandard.TypeHints.PropertyTypeHint"/>
+    <rule ref="SlevomatCodingStandard.TypeHints.ReturnTypeHint"/>
+
+    <!-- You can relax or add more Slevomat rules here as the project evolves -->
+</ruleset>
+

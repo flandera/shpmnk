@@ -1,0 +1,38 @@
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: shpmnk_app
+    ports:
+      - "8080:80"
+    environment:
+      APP_ENV: dev
+      APP_DEBUG: 1
+      DATABASE_URL: "mysql://symfony:symfony@mariadb:3306/shpmnk?serverVersion=11.4.0-MariaDB&charset=utf8mb4"
+      XDEBUG_MODE: debug,develop
+      XDEBUG_CONFIG: "client_host=host.docker.internal client_port=9003 start_with_request=trigger start_upon_error=no idekey=PHPSTORM log=/tmp/xdebug.log log_level=10"
+      PHP_IDE_CONFIG: "serverName=localhost"
+    volumes:
+      - .:/var/www/html
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      - mariadb
+
+  mariadb:
+    image: mariadb:11.4
+    container_name: shpmnk_db
+    restart: always
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: shpmnk
+      MYSQL_USER: symfony
+      MYSQL_PASSWORD: symfony
+    ports:
+      - "3307:3306"
+    volumes:
+      - db_data:/var/lib/mysql
+
+volumes:
+  db_data:

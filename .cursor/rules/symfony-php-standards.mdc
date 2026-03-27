@@ -1,0 +1,41 @@
+---
+description: Symfony headless API project standards for SHPMNK (PHP 8.4, tooling, and testing).
+alwaysApply: true
+---
+
+# SHPMNK Symfony Backend Rules
+
+- **Symfony version**: Use the latest LTS-compatible Symfony skeleton; prefer API/headless usage (no server-side templating).
+- **PHP version**: Target **PHP 8.4+** in `composer.json` and Docker; use strict types and modern language features where appropriate.
+- **Architecture**:
+  - Design controllers to return JSON or problem-details style responses; no HTML rendering.
+  - Keep controllers thin; push domain logic into services.
+  - Use DTOs/value objects for input/output where it improves clarity.
+
+- **Coding standards**:
+  - Follow **PSR-12** (enforced via PHPCS with `phpcs.xml`).
+  - Use typed properties, return types, and scalar parameter types everywhere feasible.
+  - Avoid static state except for intentional singletons or constants.
+
+- **Static analysis**:
+  - Keep the project passing **PHPStan level max**.
+  - Fix or justify any introduced PHPStan errors before merging.
+
+- **Testing**:
+  - All new code must be covered by **PHPUnit** tests via `symfony/phpunit-bridge`.
+  - Aim for high coverage of domain and controller logic; avoid untested business rules.
+  - Prefer small, deterministic tests; use the database only when needed for integration tests.
+
+- **CI expectations**:
+  - Every change should be valid under:
+    - `composer validate`
+    - `composer phpstan`
+    - `composer phpcs`
+    - `composer phpunit`
+
+- **Local workflow expectations**:
+  - After **any PHP code change** in this project, always:
+    - Run `composer phpstan` and fix or justify all new issues.
+    - Run `composer phpcs` and fix all coding standard violations.
+  - Treat PHPStan and PHPCS as mandatory linting steps before considering the change complete.
+
