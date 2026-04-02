@@ -69,15 +69,13 @@ Validation failure:
 ## Selection algorithm
 
 1. Load configured container list (`APP_PACKING_CONTAINERS`).
-2. Sort containers by volume ascending, then by max weight.
-3. Call calculation API for each container separately.
-4. Return first container where:
-   - exactly one packed container is returned,
-   - no `unpackedItems`,
-   - packed item count equals input product count.
+2. Call calculation API once with all containers.
+3. From provider `packedContainers`, keep only containers where the packed `items` count equals input product count (i.e. all items packed into a single container).
+4. Choose the container with the highest provider `volumeUtilization`.
+   - If utilization is missing or tied, fall back to the smaller configured container (volume ascending, then `maxWeight` ascending).
 5. If none fit, return `no_single_box_found`.
 
-This guarantees "smallest single usable box" and never returns multi-box output.
+This guarantees "single-box output" and never returns multi-box output.
 
 ## Caching
 

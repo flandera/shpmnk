@@ -57,52 +57,171 @@ final class PackagingCalculationService
         }
 
         $candidateContainers = $this->containers;
-        \usort($candidateContainers, static function (array $a, array $b): int {
-            $volumeA = $a['width'] * $a['length'] * $a['depth'];
-            $volumeB = $b['width'] * $b['length'] * $b['depth'];
-            if ($volumeA !== $volumeB) {
-                return $volumeA <=> $volumeB;
-            }
-
-            return $a['maxWeight'] <=> $b['maxWeight'];
-        });
-
-        $calculationSource = 'remote';
+        $containersById = [];
         foreach ($candidateContainers as $container) {
-            $providerResponse = $this->client->pack($container, $items);
-            $responseSource = $this->readCalculationSource($providerResponse);
-            if ($responseSource === 'fallback') {
-                $calculationSource = 'fallback';
-            }
+            $containersById[$container['id']] = $container;
+        }
 
-            if (!$this->isSingleBoxFit($providerResponse, \count($items), $container['id'])) {
-                continue;
-            }
+        $expectedItemCount = \count($items);
+        $providerResponse = $this->client->pack($candidateContainers, $items);
+        $responseSource = $this->readCalculationSource($providerResponse);
 
+        $packedContainers = $providerResponse['packedContainers'] ?? null;
+        if (!\is_array($packedContainers)) {
             $result = [
-                'status' => 'ok',
-                'box' => [
-                    'id' => $container['id'],
-                    'width' => $container['width'],
-                    'height' => $container['depth'],
-                    'length' => $container['length'],
-                    'maxWeight' => $container['maxWeight'],
-                ],
+                'status' => 'no_single_box_found',
+                'box' => null,
                 'cacheHit' => false,
                 'source' => $responseSource,
             ];
-
             $this->cacheStore->saveResult($requestHash, $groupedProducts, $result);
 
             return $result;
         }
 
+        $candidates = [];
+        foreach ($packedContainers as $packedContainer) {
+            if (!\is_array($packedContainer)) {
+                continue;
+            }
+
+            $containerId = $packedContainer['containerId'] ?? null;
+            if (!\is_string($containerId) || $containerId === '') {
+                continue;
+            }
+
+            $packedItems = $packedContainer['items'] ?? null;
+            if (!\is_array($packedItems)) {
+                continue;
+            }
+
+            // We want a single box that can contain all original items.
+            if (\count($packedItems) !== $expectedItemCount) {
+                continue;
+            }
+
+            $candidates[] = [
+                'containerId' => $containerId,
+                'volumeUtilization' => $this->readVolumeUtilization($packedContainer, $providerResponse, $containerId),
+            ];
+        }
+
+        if ($candidates === []) {
+            $result = [
+                'status' => 'no_single_box_found',
+                'box' => null,
+                'cacheHit' => false,
+                'source' => $responseSource,
+            ];
+            $this->cacheStore->saveResult($requestHash, $groupedProducts, $result);
+
+            return $result;
+        }
+
+        $bestCandidate = null;
+        $bestUtilization = null; // ?float
+        $bestVolume = null; // ?int
+        $bestMaxWeight = null; // ?int
+
+        foreach ($candidates as $candidate) {
+            $containerId = $candidate['containerId'];
+            if (!isset($containersById[$containerId])) {
+                continue;
+            }
+
+            $container = $containersById[$containerId];
+            $volume = $container['width'] * $container['length'] * $container['depth'];
+            $containerOrder = [$volume, $container['maxWeight']];
+
+            $utilization = $candidate['volumeUtilization'];
+            if ($bestCandidate === null) {
+                $bestCandidate = $candidate;
+                $bestUtilization = $utilization;
+                $bestVolume = $containerOrder[0];
+                $bestMaxWeight = $containerOrder[1];
+                continue;
+            }
+
+            if ($bestVolume === null || $bestMaxWeight === null) {
+                continue;
+            }
+
+            if ($bestUtilization === null) {
+                // Current best has unknown utilization; any known utilization beats it.
+                if ($utilization !== null) {
+                    $bestCandidate = $candidate;
+                    $bestUtilization = $utilization;
+                    $bestVolume = $containerOrder[0];
+                    $bestMaxWeight = $containerOrder[1];
+                    continue;
+                }
+
+                // Both unknown utilization: choose the smaller configured box.
+                if (
+                    $containerOrder[0] < $bestVolume
+                    || ($containerOrder[0] === $bestVolume && $containerOrder[1] < $bestMaxWeight)
+                ) {
+                    $bestCandidate = $candidate;
+                    $bestUtilization = null;
+                    $bestVolume = $containerOrder[0];
+                    $bestMaxWeight = $containerOrder[1];
+                }
+
+                continue;
+            }
+
+            // Current best has known utilization; unknown utilization can not win.
+            if ($utilization === null) {
+                continue;
+            }
+
+            if ($utilization > $bestUtilization) {
+                $bestCandidate = $candidate;
+                $bestUtilization = $utilization;
+                $bestVolume = $containerOrder[0];
+                $bestMaxWeight = $containerOrder[1];
+                continue;
+            }
+
+            if (
+                $utilization === $bestUtilization
+                && ($containerOrder[0] < $bestVolume
+                    || ($containerOrder[0] === $bestVolume && $containerOrder[1] < $bestMaxWeight))
+            ) {
+                $bestCandidate = $candidate;
+                $bestUtilization = $utilization;
+                $bestVolume = $containerOrder[0];
+                $bestMaxWeight = $containerOrder[1];
+            }
+        }
+
+        if ($bestCandidate === null) {
+            $result = [
+                'status' => 'no_single_box_found',
+                'box' => null,
+                'cacheHit' => false,
+                'source' => $responseSource,
+            ];
+            $this->cacheStore->saveResult($requestHash, $groupedProducts, $result);
+
+            return $result;
+        }
+
+        $bestContainer = $containersById[$bestCandidate['containerId']];
+
         $result = [
-            'status' => 'no_single_box_found',
-            'box' => null,
+            'status' => 'ok',
+            'box' => [
+                'id' => $bestContainer['id'],
+                'width' => $bestContainer['width'],
+                'height' => $bestContainer['depth'],
+                'length' => $bestContainer['length'],
+                'maxWeight' => $bestContainer['maxWeight'],
+            ],
             'cacheHit' => false,
-            'source' => $calculationSource,
+            'source' => $responseSource,
         ];
+
         $this->cacheStore->saveResult($requestHash, $groupedProducts, $result);
 
         return $result;
@@ -119,6 +238,31 @@ final class PackagingCalculationService
         }
 
         return 'remote';
+    }
+
+    /**
+     * @param array<array-key, mixed> $packedContainer
+     * @param array<string, mixed> $response
+     */
+    private function readVolumeUtilization(array $packedContainer, array $response, string $containerId): ?float
+    {
+        foreach (['volumeUtilization', 'volume_utilization', 'volumeUtilisation', 'volume_utilisation'] as $key) {
+            $value = $packedContainer[$key] ?? null;
+            if (\is_int($value) || \is_float($value) || (\is_string($value) && \is_numeric($value))) {
+                return (float) $value;
+            }
+        }
+
+        // Some APIs may return a top-level utilization keyed by container id.
+        $topLevel = $response['volumeUtilization'] ?? null;
+        if (\is_array($topLevel) && isset($topLevel[$containerId])) {
+            $value = $topLevel[$containerId];
+            if (\is_int($value) || \is_float($value) || (\is_string($value) && \is_numeric($value))) {
+                return (float) $value;
+            }
+        }
+
+        return null;
     }
 
     /**
@@ -179,36 +323,6 @@ final class PackagingCalculationService
     /**
      * @param array<string, mixed> $response
      */
-    private function isSingleBoxFit(array $response, int $expectedItemCount, string $containerId): bool
-    {
-        $packedContainers = $response['packedContainers'] ?? null;
-        $unpackedItems = $response['unpackedItems'] ?? null;
-        if (!\is_array($packedContainers) || !\is_array($unpackedItems)) {
-            return false;
-        }
-        if ($unpackedItems !== []) {
-            return false;
-        }
-        if (\count($packedContainers) !== 1) {
-            return false;
-        }
-
-        $firstContainer = $packedContainers[0] ?? null;
-        if (!\is_array($firstContainer)) {
-            return false;
-        }
-        if (($firstContainer['containerId'] ?? null) !== $containerId) {
-            return false;
-        }
-
-        $items = $firstContainer['items'] ?? null;
-        if (!\is_array($items)) {
-            return false;
-        }
-
-        return \count($items) === $expectedItemCount;
-    }
-
     /**
      * @return array<int, array{width: int, height: int, length: int, weight: int}>
      */

@@ -9,12 +9,56 @@ use DVDoug\BoxPacker\Packer;
 final class LocalBoxPackerClient implements BinPackingClientInterface
 {
     /**
+     * @param array<int, array<string, int|string>> $containers
+     * @param array<int, array<string, int|string|bool>> $items
+     *
+     * @return array<string, mixed>
+     */
+    public function pack(array $containers, array $items): array
+    {
+        $packedContainers = [];
+        /** @var array<string, array<string, mixed>> $unpackedItemsById */
+        $unpackedItemsById = [];
+
+        foreach ($containers as $container) {
+            $result = $this->packSingleContainer($container, $items);
+            $packedContainersFromResult = $result['packedContainers'] ?? [];
+            if (\is_array($packedContainersFromResult)) {
+                foreach ($packedContainersFromResult as $packedContainer) {
+                    $packedContainers[] = $packedContainer;
+                }
+            }
+
+            $unpackedItemsFromResult = $result['unpackedItems'] ?? [];
+            if (\is_array($unpackedItemsFromResult)) {
+                foreach ($unpackedItemsFromResult as $unpackedItem) {
+                    if (!\is_array($unpackedItem)) {
+                        continue;
+                    }
+
+                    $itemId = $unpackedItem['itemId'] ?? null;
+                    if (!\is_string($itemId) || $itemId === '') {
+                        continue;
+                    }
+
+                    $unpackedItemsById[$itemId] = $unpackedItem;
+                }
+            }
+        }
+
+        return [
+            'packedContainers' => $packedContainers,
+            'unpackedItems' => \array_values($unpackedItemsById),
+        ];
+    }
+
+    /**
      * @param array<string, int|string> $container
      * @param array<int, array<string, int|string|bool>> $items
      *
      * @return array<string, mixed>
      */
-    public function pack(array $container, array $items): array
+    private function packSingleContainer(array $container, array $items): array
     {
         $box = new BoxPackerBox(
             reference: (string) ($container['id'] ?? 'container'),

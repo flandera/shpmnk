@@ -17,28 +17,36 @@ final class ResilientBinPackingClient implements BinPackingClientInterface
     }
 
     /**
-     * @param array<string, int|string> $container
+     * @param array<int, array<string, int|string>> $containers
      * @param array<int, array<string, int|string|bool>> $items
      *
      * @return array<string, mixed>
      */
-    public function pack(array $container, array $items): array
+    public function pack(array $containers, array $items): array
     {
         try {
-            $response = $this->primaryClient->pack($container, $items);
+            $response = $this->primaryClient->pack($containers, $items);
             $response['source'] = 'remote';
 
             return $response;
         } catch (Throwable $exception) {
+            $containerIds = [];
+            foreach ($containers as $container) {
+                $id = $container['id'] ?? null;
+                if (\is_string($id) && $id !== '') {
+                    $containerIds[] = $id;
+                }
+            }
+
             $this->logger->warning('Primary bin packing client failed, using local fallback.', [
-                'containerId' => $container['id'] ?? null,
+                'containerIds' => $containerIds,
                 'itemCount' => \count($items),
                 'error' => $exception->getMessage(),
                 'exception' => $exception,
             ]);
         }
 
-        $response = $this->fallbackClient->pack($container, $items);
+        $response = $this->fallbackClient->pack($containers, $items);
         $response['source'] = 'fallback';
 
         return $response;

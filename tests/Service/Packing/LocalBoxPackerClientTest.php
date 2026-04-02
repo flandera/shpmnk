@@ -14,7 +14,9 @@ final class LocalBoxPackerClientTest extends TestCase
         $client = new LocalBoxPackerClient();
 
         $result = $client->pack(
-            container: ['id' => 'small', 'width' => 100, 'length' => 100, 'depth' => 100, 'maxWeight' => 2000],
+            containers: [
+                ['id' => 'small', 'width' => 100, 'length' => 100, 'depth' => 100, 'maxWeight' => 2000],
+            ],
             items: [
                 ['id' => 'item-1', 'width' => 30, 'length' => 30, 'depth' => 30, 'weight' => 200],
                 ['id' => 'item-2', 'width' => 20, 'length' => 20, 'depth' => 20, 'weight' => 100],
@@ -38,7 +40,9 @@ final class LocalBoxPackerClientTest extends TestCase
         $client = new LocalBoxPackerClient();
 
         $result = $client->pack(
-            container: ['id' => 'small', 'width' => 20, 'length' => 20, 'depth' => 20, 'maxWeight' => 1000],
+            containers: [
+                ['id' => 'small', 'width' => 20, 'length' => 20, 'depth' => 20, 'maxWeight' => 1000],
+            ],
             items: [
                 ['id' => 'item-1', 'width' => 30, 'length' => 30, 'depth' => 30, 'weight' => 200],
             ],

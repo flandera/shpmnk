@@ -7,10 +7,13 @@ namespace App\Service\Packing;
 interface BinPackingClientInterface
 {
     /**
-     * @param array<string, int|string> $container
+     * Packs the given items into the given containers and returns the provider's
+     * packed/unpacked breakdown.
+     *
+     * @param array<int, array<string, int|string>> $containers
      * @param array<int, array<string, int|string|bool>> $items
      *
      * @return array<string, mixed>
      */
-    public function pack(array $container, array $items): array;
+    public function pack(array $containers, array $items): array;
 }

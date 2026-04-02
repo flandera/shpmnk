@@ -62,6 +62,65 @@ final class PackagingCalculationServiceTest extends TestCase
         self::assertSame('remote', $result['source']);
     }
 
+    public function testSelectsContainerByVolumeUtilization(): void
+    {
+        $client = $this->createMock(BinPackingClientInterface::class);
+        $cacheStore = $this->createMock(PackingCalculationCacheStoreInterface::class);
+
+        $cacheStore
+            ->expects(self::once())
+            ->method('findResultByHash')
+            ->willReturn(null);
+
+        $cacheStore
+            ->expects(self::once())
+            ->method('saveResult');
+
+        $client
+            ->expects(self::once())
+            ->method('pack')
+            ->willReturn([
+                'packedContainers' => [
+                    [
+                        'containerId' => 'small',
+                        'items' => [
+                            ['itemId' => 'item-1'],
+                        ],
+                        'volumeUtilization' => 0.4,
+                    ],
+                    [
+                        'containerId' => 'large',
+                        'items' => [
+                            ['itemId' => 'item-1'],
+                        ],
+                        'volumeUtilization' => 0.9,
+                    ],
+                ],
+                'unpackedItems' => [],
+            ]);
+
+        $service = new PackagingCalculationService(
+            client: $client,
+            cacheStore: $cacheStore,
+            containers: [
+                ['id' => 'small', 'width' => 100, 'height' => 100, 'length' => 100, 'maxWeight' => 1000],
+                ['id' => 'large', 'width' => 200, 'height' => 200, 'length' => 200, 'maxWeight' => 1000],
+            ],
+        );
+
+        $result = $service->calculateSmallestSingleBox([
+            'products' => [
+                ['width' => 50, 'height' => 50, 'length' => 50, 'weight' => 100],
+            ],
+        ]);
+
+        self::assertSame('ok', $result['status']);
+        self::assertIsArray($result['box']);
+        self::assertSame('large', $result['box']['id']);
+        self::assertFalse($result['cacheHit']);
+        self::assertSame('remote', $result['source']);
+    }
+
     public function testReturnsCacheHitWithoutCallingProvider(): void
     {
         $client = $this->createMock(BinPackingClientInterface::class);

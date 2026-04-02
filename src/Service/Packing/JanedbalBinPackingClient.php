@@ -15,17 +15,17 @@ final class JanedbalBinPackingClient implements BinPackingClientInterface
     }
 
     /**
-     * @param array<string, int|string> $container
+     * @param array<int, array<string, int|string>> $containers
      * @param array<int, array<string, int|string|bool>> $items
      *
      * @return array<string, mixed>
      */
-    public function pack(array $container, array $items): array
+    public function pack(array $containers, array $items): array
     {
         try {
             $response = $this->client->request('POST', '/api/v1/pack', [
                 'json' => [
-                    'containers' => [$container],
+                    'containers' => $containers,
                     'items' => $items,
                 ],
                 'headers' => ['Content-Type' => 'application/json'],
